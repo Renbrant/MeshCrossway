@@ -18,11 +18,17 @@ static lv_disp_drv_t display_driver;
 static SemaphoreHandle_t lvgl_mutex = nullptr;
 
 static bool flush_done(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t *, void *context) {
+  BaseType_t woken = pdFALSE;
+  xSemaphoreGiveFromISR(tdeck::spi_bus_lock, &woken); // Frame on the wire: bus is free.
   lv_disp_flush_ready((lv_disp_drv_t *)context);
-  return false;
+  return woken == pdTRUE;
 }
-static void flush(lv_disp_drv_t *, const lv_area_t *area, lv_color_t *pixels) {
-  esp_lcd_panel_draw_bitmap(tdeck::panel, area->x1, area->y1, area->x2 + 1, area->y2 + 1, pixels);
+static void flush(lv_disp_drv_t *driver, const lv_area_t *area, lv_color_t *pixels) {
+  tdeck::bus_take(); // Wait for any microSD sector access to finish first.
+  if (esp_lcd_panel_draw_bitmap(tdeck::panel, area->x1, area->y1, area->x2 + 1, area->y2 + 1, pixels) != ESP_OK) {
+    tdeck::bus_give();
+    lv_disp_flush_ready(driver);
+  }
 }
 static void tick(void *) { lv_tick_inc(2); }
 

@@ -16,6 +16,9 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_st7789.h"
 #include "esp_vfs_fat.h"
+#include "diskio_impl.h"
+#include "diskio_sdmmc.h"
+#include "freertos/semphr.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "sdmmc_cmd.h"
@@ -51,6 +54,40 @@ static adc_cali_handle_t adc_cali = nullptr;
 static sdmmc_card_t *card = nullptr;
 static bool sd_mounted = false, keyboard_present = false, touch_present = false;
 
+// One owner at a time on the shared SPI bus. The display streams frames with
+// queued DMA while the microSD driver uses polling transactions from the
+// history worker; mixing them crashed v0.1.1 in spi_hal_setup_trans. The
+// display takes this before a frame and its DMA-done ISR gives it back; every
+// FatFs sector access takes it through the disk layer below.
+static SemaphoreHandle_t spi_bus_lock = nullptr;
+static void bus_take() { xSemaphoreTake(spi_bus_lock, portMAX_DELAY); }
+static void bus_give() { xSemaphoreGive(spi_bus_lock); }
+
+static DSTATUS sd_init(BYTE) { return 0; }
+static DSTATUS sd_status(BYTE) { return 0; }
+static DRESULT sd_read(BYTE, BYTE *buffer, DWORD sector, UINT count) {
+  bus_take();
+  const esp_err_t rc = sdmmc_read_sectors(card, buffer, sector, count);
+  bus_give();
+  return rc == ESP_OK ? RES_OK : RES_ERROR;
+}
+static DRESULT sd_write(BYTE, const BYTE *buffer, DWORD sector, UINT count) {
+  bus_take();
+  const esp_err_t rc = sdmmc_write_sectors(card, buffer, sector, count);
+  bus_give();
+  return rc == ESP_OK ? RES_OK : RES_ERROR;
+}
+static DRESULT sd_ioctl(BYTE, BYTE cmd, void *out) {
+  switch (cmd) {
+  case CTRL_SYNC: return RES_OK;
+  case GET_SECTOR_COUNT: *(LBA_t *)out = card->csd.capacity; return RES_OK;
+  case GET_SECTOR_SIZE: *(WORD *)out = card->csd.sector_size; return RES_OK;
+  case GET_BLOCK_SIZE: *(DWORD *)out = 1; return RES_OK;
+  default: return RES_PARERR; // TRIM and others are optional for FatFs.
+  }
+}
+static const ff_diskio_impl_t locked_sd = {sd_init, sd_status, sd_read, sd_write, sd_ioctl};
+
 static void power_on() {
   gpio_config_t out = {};
   out.pin_bit_mask = (1ULL << POWER_ON) | (1ULL << TFT_CS) | (1ULL << SD_CS) | (1ULL << RADIO_CS) |
@@ -74,6 +111,8 @@ static esp_err_t spi_bus() {
   bus.quadwp_io_num = -1;
   bus.quadhd_io_num = -1;
   bus.max_transfer_sz = WIDTH * DRAW_LINES * 2 + 8;
+  spi_bus_lock = xSemaphoreCreateBinary();
+  xSemaphoreGive(spi_bus_lock);
   return spi_bus_initialize(SPI_HOST_ID, &bus, SPI_DMA_CH_AUTO);
 }
 
@@ -91,6 +130,12 @@ static void mount_sd() {
   config.allocation_unit_size = 16 * 1024;
   const esp_err_t rc = esp_vfs_fat_sdspi_mount("/sdcard", &host, &slot, &config, &card);
   sd_mounted = rc == ESP_OK;
+  if (sd_mounted) {
+    // Same card and drive, but every sector access now holds the bus lock.
+    const BYTE drive = ff_diskio_get_pdrv_card(card);
+    if (drive != 0xFF) ff_diskio_register(drive, &locked_sd);
+    else printf("[MCX-TDECK] microSD drive not found; bus lock not installed\n");
+  }
   printf("[MCX-TDECK] microSD %s (%s)\n", sd_mounted ? "mounted" : "unavailable", esp_err_to_name(rc));
 }
 
