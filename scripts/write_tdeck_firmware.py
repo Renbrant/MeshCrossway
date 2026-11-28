@@ -19,6 +19,12 @@ TARGET = "LilyGO T-Deck Plus (ESP32-S3FN16R8)"
 # version -> (label, description) once a physical test is recorded.
 TESTED = {}
 SUMMARY = {
+    "v0.1.3": (
+        "Shared SPI bus fix / EXPERIMENTAL",
+        "EXPERIMENTAL: fixes reboots a few minutes after connecting (assert in spi_hal_setup_trans). The display "
+        "and the microSD share one SPI bus; history writes now wait for the current display frame and vice versa. "
+        "Includes v0.1.2 readable names.",
+    ),
     "v0.1.2": (
         "Readable names / EXPERIMENTAL",
         "EXPERIMENTAL: first build confirmed pairing and connecting both radios on a T-Deck Plus (v0.1.1). "
