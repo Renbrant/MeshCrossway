@@ -118,7 +118,10 @@ static lv_obj_t *item(lv_obj_t *l, const char *icon, const char *text, lv_color_
                       lv_event_cb_t cb, intptr_t data) {
   auto *b = lv_list_add_btn(l, icon, text);
   lv_obj_set_style_bg_color(b, PANEL, 0);
-  lv_obj_set_style_bg_color(b, lv_color_hex(0x523219), LV_STATE_FOCUSED);
+  // FOCUS_KEY outranks FOCUSED, so set both or the theme's blue wins for keypad focus.
+  lv_obj_set_style_bg_color(b, lv_color_hex(0x6a3a12), LV_STATE_FOCUSED);
+  lv_obj_set_style_bg_color(b, lv_color_hex(0x6a3a12), LV_STATE_FOCUS_KEY);
+  lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
   lv_obj_set_style_text_color(b, color, 0);
   lv_obj_set_style_text_font(b, &lv_font_montserrat_14, 0);
   lv_obj_set_style_pad_ver(b, 6, 0);
@@ -174,7 +177,7 @@ static void draw_home() {
   item(l, LV_SYMBOL_BLUETOOTH, "MeshCore radio", MC_COLOR, go_cb, 4);
   item(l, LV_SYMBOL_POWER, ble_off() ? "Turn Bluetooth on" : "Turn Bluetooth off", MUTED, go_cb, 5);
   char version[64];
-  snprintf(version, sizeof(version), "T-Deck Plus %s  -  no message forwarding between networks", MCX_TDECK_VERSION);
+  snprintf(version, sizeof(version), "T-Deck Plus %s - networks stay separate", MCX_TDECK_VERSION);
   label(r, version, MUTED, &lv_font_montserrat_12);
   focus_first(first);
 }
