@@ -22,7 +22,10 @@ CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
 CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
-CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=3152
+# 3152 overflowed on the T-Deck during LE Secure Connections pairing: NimBLE builds
+# the ECC key pair with mbedtls on the host task (v0.1.0 field crash). Plenty of
+# internal RAM here (no Wi-Fi), so give the host task real headroom.
+CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=6144
 CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
 CONFIG_BT_NIMBLE_MAX_CONNECTIONS=2
 CONFIG_BT_NIMBLE_NVS_PERSIST=y

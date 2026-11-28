@@ -1,6 +1,6 @@
 # MeshCrossway for the LilyGO T-Deck Plus
 
-**Status: v0.1.0, EXPERIMENTAL / NOT HARDWARE TESTED.** Compiles with ESP-IDF 5.3.2. It is published in the [Web Flasher](https://renbrant.github.io/MeshCrossway/flasher/?board=tdeck-plus) only behind the experimental opt-in.
+**Status: v0.1.1, EXPERIMENTAL / NOT HARDWARE TESTED.** Compiles with ESP-IDF 5.3.2. It is published in the [Web Flasher](https://renbrant.github.io/MeshCrossway/flasher/?board=tdeck-plus) only behind the experimental opt-in.
 
 A compact controller for **two independent Bluetooth radios**: one running Meshtastic and one running MeshCore Companion BLE firmware. It uses the same BLE, protocol and microSD-history code as the Waveshare controller (`../display-prototype`, included unchanged). Only the board layer and the UI are new. MeshCrossway does not forward messages between the networks.
 

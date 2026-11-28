@@ -115,6 +115,24 @@ static esp_err_t lcd(esp_lcd_panel_io_color_trans_done_cb_t done, void *context)
   if (rc != ESP_OK) return rc;
   esp_lcd_panel_reset(panel);
   esp_lcd_panel_init(panel);
+  // The ESP-IDF ST7789 driver leaves power and gamma at controller defaults,
+  // which washed out dark colors on the T-Deck (v0.1.0). Standard ST7789 module
+  // settings: porch, gate, VCOM, power and positive/negative gamma.
+  struct Command { uint8_t cmd; uint8_t data[14]; uint8_t size; };
+  static const Command init[] = {
+      {0xB2, {0x0C, 0x0C, 0x00, 0x33, 0x33}, 5},
+      {0xB7, {0x35}, 1},
+      {0xBB, {0x19}, 1},
+      {0xC0, {0x2C}, 1},
+      {0xC2, {0x01}, 1},
+      {0xC3, {0x12}, 1},
+      {0xC4, {0x20}, 1},
+      {0xC6, {0x0F}, 1},
+      {0xD0, {0xA4, 0xA1}, 2},
+      {0xE0, {0xD0, 0x04, 0x0D, 0x11, 0x13, 0x2B, 0x3F, 0x54, 0x4C, 0x18, 0x0D, 0x0B, 0x1F, 0x23}, 14},
+      {0xE1, {0xD0, 0x04, 0x0C, 0x11, 0x13, 0x2C, 0x3F, 0x44, 0x51, 0x2F, 0x1F, 0x1F, 0x20, 0x23}, 14},
+  };
+  for (const auto &c : init) esp_lcd_panel_io_tx_param(lcd_io, c.cmd, c.data, c.size);
   esp_lcd_panel_invert_color(panel, PANEL_INVERT);
   esp_lcd_panel_swap_xy(panel, PANEL_SWAP_XY);
   esp_lcd_panel_mirror(panel, PANEL_MIRROR_X, PANEL_MIRROR_Y);

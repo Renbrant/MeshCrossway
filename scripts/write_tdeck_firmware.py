@@ -19,6 +19,12 @@ TARGET = "LilyGO T-Deck Plus (ESP32-S3FN16R8)"
 # version -> (label, description) once a physical test is recorded.
 TESTED = {}
 SUMMARY = {
+    "v0.1.1": (
+        "Pairing crash fix / EXPERIMENTAL",
+        "EXPERIMENTAL / NOT HARDWARE TESTED: fixes the reboot while pairing a radio (NimBLE host stack overflow "
+        "during Secure Connections key generation), corrects washed-out display colors with a full ST7789 "
+        "power/gamma init, and uses the MeshCrossway orange for the keyboard/trackball focus.",
+    ),
     "v0.1.0": (
         "First T-Deck Plus build / EXPERIMENTAL",
         "EXPERIMENTAL / NOT HARDWARE TESTED: first T-Deck Plus controller. Two independent BLE radios "
