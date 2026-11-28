@@ -19,6 +19,12 @@ TARGET = "LilyGO T-Deck Plus (ESP32-S3FN16R8)"
 # version -> (label, description) once a physical test is recorded.
 TESTED = {}
 SUMMARY = {
+    "v0.1.2": (
+        "Readable names / EXPERIMENTAL",
+        "EXPERIMENTAL: first build confirmed pairing and connecting both radios on a T-Deck Plus (v0.1.1). "
+        "Names and messages no longer show empty boxes: accented letters become their base letter and emoji "
+        "are omitted, because the built-in font is ASCII only.",
+    ),
     "v0.1.1": (
         "Pairing crash fix / EXPERIMENTAL",
         "EXPERIMENTAL / NOT HARDWARE TESTED: fixes the reboot while pairing a radio (NimBLE host stack overflow "
