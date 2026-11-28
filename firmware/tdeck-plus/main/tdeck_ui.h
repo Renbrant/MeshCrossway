@@ -62,13 +62,57 @@ static bool mc_ready() {
 }
 
 static void show(Screen next);
+
+// The built-in Montserrat fonts cover ASCII plus LVGL symbols only. Map Latin
+// accents to their base letter (a, c, e...) and drop other glyphs such as emoji,
+// so names and messages never show empty boxes.
+static void clean_text(const char *in, char *out, size_t size) {
+  static const char latin[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";
+  size_t o = 0;
+  const auto *s = (const uint8_t *)(in ? in : "");
+  while (*s && o + 1 < size) {
+    const uint8_t c = *s;
+    if (c < 0x80) { out[o++] = char(c); ++s; continue; }
+    const int len = (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 1;
+    int n = 1;
+    while (n < len && (s[n] & 0xC0) == 0x80) ++n;
+    if (n != len) { ++s; continue; } // Malformed byte: skip it.
+    if (len == 2) {
+      const unsigned cp = ((c & 0x1F) << 6) | (s[1] & 0x3F);
+      if (cp >= 0xC0 && cp <= 0xFF) out[o++] = latin[cp - 0xC0];
+    } else if (len == 3) {
+      const unsigned cp = ((c & 0x0F) << 12) | ((s[1] & 0x3F) << 6) | (s[2] & 0x3F);
+      if (cp >= 0xF000 && cp <= 0xF8FF && o + 4 < size) { // LVGL symbol font range.
+        memcpy(out + o, s, 3);
+        o += 3;
+      }
+    }
+    s += len;
+  }
+  // Collapse the double space left where an emoji was removed.
+  out[o] = 0;
+  size_t w = 0;
+  for (size_t r = 0; r < o; ++r)
+    if (!(out[r] == ' ' && w && out[w - 1] == ' ')) out[w++] = out[r];
+  while (w && out[w - 1] == ' ') --w;
+  out[w] = 0;
+  size_t lead = 0;
+  while (out[lead] == ' ') ++lead;
+  if (lead) memmove(out, out + lead, w - lead + 1);
+}
+static void set_text(lv_obj_t *label, const char *text) {
+  char buffer[512];
+  clean_text(text, buffer, sizeof(buffer));
+  if (strcmp(lv_label_get_text(label), buffer)) lv_label_set_text(label, buffer);
+}
 static void show_now(Screen next);
 
 // ---------- building blocks ----------
 static lv_obj_t *label(lv_obj_t *parent, const char *text, lv_color_t color,
                        const lv_font_t *font = &lv_font_montserrat_14) {
   auto *l = lv_label_create(parent);
-  lv_label_set_text(l, text);
+  lv_label_set_text(l, "");
+  set_text(l, text);
   lv_obj_set_style_text_color(l, color, 0);
   lv_obj_set_style_text_font(l, font, 0);
   return l;
@@ -116,7 +160,9 @@ static lv_obj_t *list(lv_obj_t *parent) {
 }
 static lv_obj_t *item(lv_obj_t *l, const char *icon, const char *text, lv_color_t color,
                       lv_event_cb_t cb, intptr_t data) {
-  auto *b = lv_list_add_btn(l, icon, text);
+  char clean[160];
+  clean_text(text, clean, sizeof(clean));
+  auto *b = lv_list_add_btn(l, icon, clean);
   lv_obj_set_style_bg_color(b, PANEL, 0);
   // FOCUS_KEY outranks FOCUSED, so set both or the theme's blue wins for keypad focus.
   lv_obj_set_style_bg_color(b, lv_color_hex(0x6a3a12), LV_STATE_FOCUSED);
@@ -571,8 +617,8 @@ static void poll(lv_timer_t *) {
   char text[160];
   switch (screen) {
   case HOME:
-    if (mt_label) { network_text(text, sizeof(text), meshble::MESHTASTIC); lv_label_set_text(mt_label, text); }
-    if (mc_label) { network_text(text, sizeof(text), meshble::MESHCORE); lv_label_set_text(mc_label, text); }
+    if (mt_label) { network_text(text, sizeof(text), meshble::MESHTASTIC); set_text(mt_label, text); }
+    if (mc_label) { network_text(text, sizeof(text), meshble::MESHCORE); set_text(mc_label, text); }
     last_draw_ms = now;
     break;
   case RADIO:
@@ -580,7 +626,7 @@ static void poll(lv_timer_t *) {
     else if (radio_status) {
       auto s = meshble::snapshot(radio_screen);
       snprintf(text, sizeof(text), "%s%s%s\n%s", phase_name(s.phase), s.active_name[0] ? " - " : "", s.active_name, s.status);
-      if (strcmp(lv_label_get_text(radio_status), text)) lv_label_set_text(radio_status, text);
+      set_text(radio_status, text);
       last_draw_ms = now;
     }
     break;
