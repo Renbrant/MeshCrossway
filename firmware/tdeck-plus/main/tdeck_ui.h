@@ -1200,58 +1200,119 @@ static void bubble(const char *sender, const char *text, const char *status, boo
     lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_RIGHT, 0);
   }
 }
-static uint32_t conversation_generation() {
-  if (target.radio == meshble::MESHTASTIC) return meshmt::client ? meshmt::client->generation : 0;
-  return meshmc::client ? meshmc::client->generation : 0;
+// Messages of the open conversation, oldest first. key = Meshtastic seq or
+// MeshCore id (arrival order on this device).
+struct ConvItem { uint16_t index; uint32_t key; };
+static ConvItem conv_items[meshmt::MAX_MESSAGES > meshmc::MAX_MESSAGES ? meshmt::MAX_MESSAGES : meshmc::MAX_MESSAGES];
+static unsigned conv_count = 0, conv_unread = 0, new_below = 0;
+static uint32_t conv_sig = 0, first_unread_key = 0, last_key = 0;
+static bool conv_fresh = true;
+static lv_obj_t *divider = nullptr;
+static void collect_conversation() {
+  conv_count = 0;
+  if (target.radio == meshble::MESHTASTIC) {
+    auto *c = meshmt::client;
+    if (!c) return;
+    const auto t = c->target(target.node, uint8_t(target.index));
+    for (unsigned i = 0; i < meshmt::MAX_MESSAGES; ++i)
+      if (meshmt::message_belongs(c->data.messages[i], t, c->data.my_num))
+        conv_items[conv_count++] = ConvItem{uint16_t(i), c->data.messages[i].seq};
+  } else if (auto *c = meshmc::client) {
+    uint16_t index = 0;
+    if (!mc_target_index(index)) return;
+    for (unsigned i = 0; i < meshmc::MAX_MESSAGES; ++i) {
+      const auto &m = c->messages[i];
+      if (!m.id || m.channel != target.channel) continue;
+      if (target.channel ? m.slot == index : !memcmp(m.key, target.key, 6)) conv_items[conv_count++] = ConvItem{uint16_t(i), m.id};
+    }
+  }
+  std::sort(conv_items, conv_items + conv_count, [](const ConvItem &a, const ConvItem &b) { return a.key < b.key; });
+}
+static bool item_outgoing(const ConvItem &it) {
+  return target.radio == meshble::MESHTASTIC ? meshmt::client->data.messages[it.index].outgoing
+                                             : meshmc::client->messages[it.index].outgoing;
+}
+static bool item_read(const ConvItem &it) {
+  return target.radio == meshble::MESHTASTIC ? meshmt::client->data.messages[it.index].read
+                                             : meshmc::client->messages[it.index].read;
+}
+// Changes only when this conversation gains a message or a delivery state moves,
+// not on every radio status update (which made the chat jump to the end).
+static uint32_t conversation_signature() {
+  collect_conversation();
+  uint32_t h = 2166136261u ^ conv_count;
+  for (unsigned i = 0; i < conv_count; ++i) {
+    const auto &it = conv_items[i];
+    const uint32_t d = target.radio == meshble::MESHTASTIC ? uint32_t(meshmt::client->data.messages[it.index].delivery)
+                                                           : uint32_t(meshmc::client->messages[it.index].delivery);
+    h = (h ^ it.key ^ (d << 24)) * 16777619u;
+  }
+  return h;
+}
+static void scroll_feedback() {
+  if (!send_feedback) return;
+  char text[64];
+  if (new_below) snprintf(text, sizeof(text), LV_SYMBOL_DOWN " %u new below - roll down", new_below);
+  else snprintf(text, sizeof(text), "%s", target.radio == meshble::MESHTASTIC ? "Enter sends to Meshtastic" : "Enter sends to MeshCore");
+  set_text(send_feedback, text);
+  set_color(send_feedback, new_below ? ORANGE : MUTED);
+}
+static void messages_scrolled(lv_event_t *) {
+  if (new_below && lv_obj_get_scroll_bottom(messages) <= 12) {
+    new_below = 0;
+    scroll_feedback();
+  }
 }
 static void render_messages() {
   if (!messages) return;
+  const bool at_bottom = lv_obj_get_scroll_bottom(messages) <= 12;
+  const lv_coord_t old_y = lv_obj_get_scroll_y(messages);
+  conv_sig = conversation_signature();
   lv_obj_clean(messages);
-  static constexpr unsigned SHOW = 30;
-  unsigned shown = 0;
+  divider = nullptr;
+  static constexpr unsigned SHOW = 60;
   const lv_color_t color = target.radio == meshble::MESHCORE ? MC_COLOR : MT_COLOR;
-  if (target.radio == meshble::MESHTASTIC) {
-    auto *c = meshmt::client;
-    if (c) {
-      const auto t = c->target(target.node, uint8_t(target.index));
-      static uint16_t order[meshmt::MAX_MESSAGES];
-      unsigned n = 0;
-      for (unsigned i = 0; i < meshmt::MAX_MESSAGES; ++i)
-        if (meshmt::message_belongs(c->data.messages[i], t, c->data.my_num)) order[n++] = uint16_t(i);
-      std::sort(order, order + n, [c](uint16_t a, uint16_t b) { return c->data.messages[a].seq < c->data.messages[b].seq; });
-      for (unsigned k = n > SHOW ? n - SHOW : 0; k < n; ++k) {
-        auto &m = c->data.messages[order[k]];
-        bubble(m.outgoing ? nullptr : mt_sender(m.from), m.text, m.outgoing ? meshmt::delivery_name(m.delivery) : nullptr,
-               m.outgoing, color);
-        m.read = true;
-        ++shown;
-      }
+  unsigned arrived = 0;
+  uint16_t mc_index = 0;
+  if (target.radio == meshble::MESHCORE) mc_target_index(mc_index);
+  for (unsigned k = conv_count > SHOW ? conv_count - SHOW : 0; k < conv_count; ++k) {
+    const auto &it = conv_items[k];
+    if (first_unread_key && it.key == first_unread_key) { // "N new" marker before the first unread message.
+      char text[40];
+      snprintf(text, sizeof(text), "- - -  %u new  - - -", conv_unread);
+      divider = label(messages, text, ORANGE, SMALL);
+      lv_obj_set_width(divider, LV_PCT(100));
+      lv_obj_set_style_text_align(divider, LV_TEXT_ALIGN_CENTER, 0);
     }
-  } else if (auto *c = meshmc::client) {
-    uint16_t index = 0;
-    if (mc_target_index(index)) {
-      static uint16_t order[meshmc::MAX_MESSAGES];
-      unsigned n = 0;
-      for (unsigned i = 0; i < meshmc::MAX_MESSAGES; ++i) {
-        const auto &m = c->messages[i];
-        if (!m.id || m.channel != target.channel) continue;
-        if (target.channel ? m.slot == index : !memcmp(m.key, target.key, 6)) order[n++] = uint16_t(i);
-      }
-      std::sort(order, order + n, [c](uint16_t a, uint16_t b) { return c->messages[a].id < c->messages[b].id; });
-      for (unsigned k = n > SHOW ? n - SHOW : 0; k < n; ++k) {
-        auto &m = c->messages[order[k]];
-        // Channel text already carries "name: " from MeshCore.
-        bubble(m.outgoing || target.channel ? nullptr : c->contacts[index].name, m.text,
-               m.outgoing ? mc_delivery(m.delivery) : nullptr, m.outgoing, color);
-        m.read = true;
-        ++shown;
-      }
+    if (!conv_fresh && it.key > last_key && !item_outgoing(it)) ++arrived;
+    if (target.radio == meshble::MESHTASTIC) {
+      auto &m = meshmt::client->data.messages[it.index];
+      bubble(m.outgoing ? nullptr : mt_sender(m.from), m.text, m.outgoing ? meshmt::delivery_name(m.delivery) : nullptr,
+             m.outgoing, color);
+      m.read = true;
+    } else {
+      auto &m = meshmc::client->messages[it.index];
+      // Channel text already carries "name: " from MeshCore.
+      bubble(m.outgoing || target.channel ? nullptr : meshmc::client->contacts[mc_index].name, m.text,
+             m.outgoing ? mc_delivery(m.delivery) : nullptr, m.outgoing, color);
+      m.read = true;
     }
   }
-  if (!shown) empty(messages, "No messages yet. Type below and press Enter.");
+  if (conv_count) last_key = conv_items[conv_count - 1].key;
+  if (!conv_count) empty(messages, "No messages yet. Type below and press Enter.");
   lv_obj_update_layout(messages);
-  lv_obj_scroll_to_y(messages, LV_COORD_MAX, LV_ANIM_OFF);
-  drawn_signature = conversation_generation() + 1;
+  if (conv_fresh) { // Opening: start at the first unread message, else at the newest.
+    if (divider) lv_obj_scroll_to_y(messages, lv_obj_get_y(divider) - 4, LV_ANIM_OFF);
+    else lv_obj_scroll_to_y(messages, LV_COORD_MAX, LV_ANIM_OFF);
+    conv_fresh = false;
+  } else if (at_bottom) { // Following the conversation: stay at the newest message.
+    lv_obj_scroll_to_y(messages, LV_COORD_MAX, LV_ANIM_OFF);
+    new_below = 0;
+  } else { // Reading older messages: keep the place and say what arrived.
+    lv_obj_scroll_to_y(messages, old_y, LV_ANIM_OFF);
+    new_below += arrived;
+  }
+  scroll_feedback();
   last_draw_ms = now_ms();
 }
 static void send_cb(lv_event_t *) {
@@ -1309,6 +1370,19 @@ static void draw_conversation() {
   lv_obj_set_style_text_font(composer, BODY, 0);
   lv_obj_set_style_pad_ver(composer, 5, 0);
   lv_obj_add_event_cb(composer, send_cb, LV_EVENT_READY, nullptr);
+  lv_obj_add_event_cb(messages, messages_scrolled, LV_EVENT_SCROLL_END, nullptr);
+  // Remember where the unread messages start before rendering marks them read.
+  collect_conversation();
+  first_unread_key = 0;
+  conv_unread = 0;
+  for (unsigned i = 0; i < conv_count; ++i)
+    if (!item_outgoing(conv_items[i]) && !item_read(conv_items[i])) {
+      if (!first_unread_key) first_unread_key = conv_items[i].key;
+      ++conv_unread;
+    }
+  conv_fresh = true;
+  new_below = 0;
+  last_key = 0;
   render_messages();
   focus_first(composer);
 }
@@ -1366,7 +1440,7 @@ static void poll(lv_timer_t *) {
     }
     break;
   case CONVERSATION:
-    if (conversation_generation() + 1 != drawn_signature) render_messages();
+    if (conversation_signature() != conv_sig) render_messages();
     break;
   default: break; // Lists rebuild when reopened; avoids moving focus under the user.
   }

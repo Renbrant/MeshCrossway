@@ -22,6 +22,12 @@ TARGET = "LilyGO T-Deck Plus (ESP32-S3FN16R8)"
 _TESTED_FILE = Path(__file__).resolve().parents[1] / "firmware" / "tdeck-plus" / "tested.json"
 TESTED = {v: (e["label"], e["description"]) for v, e in json.loads(_TESTED_FILE.read_text()).items()}
 SUMMARY = {
+    "v0.1.6": (
+        "Chat scroll and unread marker / EXPERIMENTAL",
+        "EXPERIMENTAL: a conversation no longer jumps back to the end while you scroll up to read older messages. "
+        "Opening a chat starts at an orange 'N new' marker before the first unread message, and messages that "
+        "arrive while you read older ones show 'N new below' instead of moving the view.",
+    ),
     "v0.1.5": (
         "Android-style chats, contacts and GPS / EXPERIMENTAL",
         "EXPERIMENTAL: trackball moves in 2D (down to the card below, sideways to the next card, left into the menu). "
