@@ -49,18 +49,13 @@ static void keypad_read(lv_indev_drv_t *, lv_indev_data_t *data) {
     data->state = click ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     return;
   }
+  // Trackball rolls are handled by tdui's spatial navigation (up/down/left/right),
+  // not as keypad keys; this reader only carries the click and the keyboard.
   uint32_t key = 0;
-  constexpr int STEP = 2; // Pulses per focus move; the ball is very sensitive.
-  if (tdeck::ball_vertical.load() <= -STEP) { tdeck::ball_vertical.fetch_add(STEP); key = LV_KEY_PREV; }
-  else if (tdeck::ball_vertical.load() >= STEP) { tdeck::ball_vertical.fetch_sub(STEP); key = LV_KEY_NEXT; }
-  else if (tdeck::ball_horizontal.load() <= -STEP) { tdeck::ball_horizontal.fetch_add(STEP); key = LV_KEY_PREV; }
-  else if (tdeck::ball_horizontal.load() >= STEP) { tdeck::ball_horizontal.fetch_sub(STEP); key = LV_KEY_NEXT; }
-  else {
-    const char c = tdeck::read_key();
-    if (c == '\r' || c == '\n') key = LV_KEY_ENTER;
-    else if (c == 0x08) key = LV_KEY_BACKSPACE;
-    else if (c >= 0x20 && c < 0x7f) key = uint32_t(c);
-  }
+  const char c = tdeck::read_key();
+  if (c == '\r' || c == '\n') key = LV_KEY_ENTER;
+  else if (c == 0x08) key = LV_KEY_BACKSPACE;
+  else if (c >= 0x20 && c < 0x7f) key = uint32_t(c);
   data->key = key ? key : pending_key;
   data->state = key ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
   if (key) {
@@ -150,6 +145,7 @@ extern "C" void app_main(void) {
     xSemaphoreGiveRecursive(lvgl_mutex);
   }
   meshble::schedule_auto_resume();
+  mcxgnss::start(); // T-Deck Plus GNSS on UART1 RX44/TX43 (same pins as the Waveshare build).
   printf("[MCX-TDECK] ready: internal free %u, PSRAM free %u\n",
          unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
          unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));

@@ -22,6 +22,13 @@ TARGET = "LilyGO T-Deck Plus (ESP32-S3FN16R8)"
 _TESTED_FILE = Path(__file__).resolve().parents[1] / "firmware" / "tdeck-plus" / "tested.json"
 TESTED = {v: (e["label"], e["description"]) for v, e in json.loads(_TESTED_FILE.read_text()).items()}
 SUMMARY = {
+    "v0.1.5": (
+        "Android-style chats, contacts and GPS / EXPERIMENTAL",
+        "EXPERIMENTAL: trackball moves in 2D (down to the card below, sideways to the next card, left into the menu). "
+        "Home adds nodes, channels, local GPS and clock cards. Chats get Direct/Channels tabs, Unread and network "
+        "filters and type-to-search; contacts show type, last heard, distance and bearing, with sort, type filter, "
+        "Announce my presence and Refresh radio contacts. The T-Deck Plus GPS now sets the clock and position.",
+    ),
     "v0.1.4": (
         "Card home + navigation rail / EXPERIMENTAL",
         "EXPERIMENTAL: new home screen with cards (radio status, unread chats with the latest message, nodes and "
