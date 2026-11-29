@@ -1,0 +1,7 @@
+{
+  "v0.1.3": {
+    "commit": "6185c0d8d79e4a33e3613cf2e36889e4bb3c1527",
+    "label": "Dual BLE controller / HARDWARE TESTED",
+    "description": "Hardware-tested on a LilyGO T-Deck Plus (2026-11-28): Meshtastic and MeshCore BLE radios paired (PIN) and stayed connected together with no resets; MeshCore channel send/receive confirmed by a bot reply; Meshtastic send accepted by the radio; microSD history restored after reboot. Keyboard and trackball UI, no map."
+  }
+}

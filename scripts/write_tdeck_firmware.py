@@ -16,9 +16,19 @@ from pathlib import Path
 
 BOARD = "tdeck-plus"
 TARGET = "LilyGO T-Deck Plus (ESP32-S3FN16R8)"
-# version -> (label, description) once a physical test is recorded.
-TESTED = {}
+# Versions confirmed on a physical T-Deck Plus, with the exact commit they were
+# built from (firmware/tdeck-plus/tested.json). CI rebuilds each one from that
+# commit so the tested image stays installable after newer experimental builds.
+_TESTED_FILE = Path(__file__).resolve().parents[1] / "firmware" / "tdeck-plus" / "tested.json"
+TESTED = {v: (e["label"], e["description"]) for v, e in json.loads(_TESTED_FILE.read_text()).items()}
 SUMMARY = {
+    "v0.1.4": (
+        "Card home + navigation rail / EXPERIMENTAL",
+        "EXPERIMENTAL: new home screen with cards (radio status, unread chats with the latest message, nodes and "
+        "contacts) and a left navigation rail (Home, Chats, Contacts, Radios), modelled on the Android app. Chats "
+        "and contacts show network tags, unread counts and message previews; conversations use chat bubbles. "
+        "Same radio and storage code as the hardware-tested v0.1.3.",
+    ),
     "v0.1.3": (
         "Shared SPI bus fix / EXPERIMENTAL",
         "EXPERIMENTAL: fixes reboots a few minutes after connecting (assert in spi_hal_setup_trans). The display "

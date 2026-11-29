@@ -1,6 +1,6 @@
 # MeshCrossway for the LilyGO T-Deck Plus
 
-**Status: v0.1.3, EXPERIMENTAL / NOT HARDWARE TESTED.** Compiles with ESP-IDF 5.3.2. It is published in the [Web Flasher](https://renbrant.github.io/MeshCrossway/flasher/?board=tdeck-plus) only behind the experimental opt-in.
+**Status: v0.1.3 HARDWARE TESTED** on a T-Deck Plus (both BLE radios connected together, MeshCore send/receive, Meshtastic send, microSD history). **v0.1.4 (card home + navigation rail) is EXPERIMENTAL.** Both are in the [Web Flasher](https://renbrant.github.io/MeshCrossway/flasher/?board=tdeck-plus); v0.1.3 is preselected.
 
 A compact controller for **two independent Bluetooth radios**: one running Meshtastic and one running MeshCore Companion BLE firmware. It uses the same BLE, protocol and microSD-history code as the Waveshare controller (`../display-prototype`, included unchanged). Only the board layer and the UI are new. MeshCrossway does not forward messages between the networks.
 
@@ -24,7 +24,7 @@ A compact controller for **two independent Bluetooth radios**: one running Mesht
 6. Touch hits the right place. If it doesn't, adjust `TOUCH_*` in `main/tdeck_board.h`. Touch is optional.
 7. Watch the serial console (USB) for `[MCX-TDECK]` and `[MCX-MEM]` lines and any resets.
 
-When a build passes, record it in `TESTED` in `scripts/write_tdeck_firmware.py`. The Web Flasher then preselects it.
+When a build passes, add it with its commit to `tested.json`. CI rebuilds every tested version from its commit, and the Web Flasher preselects the newest one.
 
 ## Build
 
