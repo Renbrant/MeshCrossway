@@ -1,6 +1,6 @@
 # MeshCrossway for the LilyGO T-Deck Plus
 
-**Status: v0.1.3 HARDWARE TESTED** on a T-Deck Plus (both BLE radios connected together, MeshCore send/receive, Meshtastic send, microSD history). **v0.1.4 (card home + navigation rail) is EXPERIMENTAL.** Both are in the [Web Flasher](https://renbrant.github.io/MeshCrossway/flasher/?board=tdeck-plus); v0.1.3 is preselected.
+**Status: v0.1.3 HARDWARE TESTED** on a T-Deck Plus (both BLE radios connected together, MeshCore send/receive, Meshtastic send, microSD history). **v0.1.5 (Android-style chats, contacts, GPS and 2D trackball navigation) is EXPERIMENTAL.** Both are in the [Web Flasher](https://renbrant.github.io/MeshCrossway/flasher/?board=tdeck-plus); v0.1.3 is preselected.
 
 A compact controller for **two independent Bluetooth radios**: one running Meshtastic and one running MeshCore Companion BLE firmware. It uses the same BLE, protocol and microSD-history code as the Waveshare controller (`../display-prototype`, included unchanged). Only the board layer and the UI are new. MeshCrossway does not forward messages between the networks.
 
@@ -12,7 +12,7 @@ A compact controller for **two independent Bluetooth radios**: one running Mesht
 - Keyboard typing; the trackball moves focus and pressing it selects (Enter also works). Touch is enabled when the GT911 responds.
 - Battery percentage from the battery ADC.
 
-**Not in v0.1.0:** maps, GNSS, Wi-Fi and remote browser access, settings pages, emoji sprites. The onboard SX1262 LoRa radio stays idle with its chip select held high. Using it for one of the networks is a later phase; see `docs/alternative-central-lilygo-tdeck-plus.md`.
+**Not yet:** maps, Wi-Fi and remote browser access, settings pages, emoji sprites. The onboard SX1262 LoRa radio stays idle with its chip select held high. Using it for one of the networks is a later phase; see `docs/alternative-central-lilygo-tdeck-plus.md`.
 
 ## First hardware test checklist
 
